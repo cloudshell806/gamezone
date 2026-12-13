@@ -1,0 +1,26 @@
+# Secrets — never commit
+.env
+.env.local
+
+# Dependencies & build artifacts
+node_modules/
+package-lock.json
+npm-debug.log*
+
+# Runtime
+storage/logs/*.log
+uploads/*
+!uploads/.gitkeep
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Rate-limit counters (runtime state)
+storage/rate/*.json
+
+# API response caches (runtime state)
+storage/cache/*.json

@@ -1,0 +1,111 @@
+# =====================================================================
+#  GAMEZONE - Apache / XAMPP .htaccess
+#  Pretty URLs, security headers, caching, deny access to internals
+# =====================================================================
+
+Options -Indexes
+ServerSignature Off
+AddDefaultCharset UTF-8
+
+# ---------------------------------- HTTPS (enable on live host) -----
+# After SSL is active (Let's Encrypt / cPanel AutoSSL / Cloudflare), uncomment:
+# RewriteEngine On
+# RewriteCond %{HTTPS} off
+# RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+# Then also uncomment HSTS (forces browsers to stay on HTTPS):
+# Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
+# ---------------------------------- Pretty URLs ---------------------
+RewriteEngine On
+# No RewriteBase here on purpose: Apache auto-detects the directory, so the
+# app works from the domain root (/) AND from any subfolder
+# (/gamezone/, /workspace-xxx/gamezone/, ...). A hardcoded "RewriteBase /"
+# breaks every pretty URL when the app lives in a subfolder.
+
+# Serve real files (assets, uploads, favicon...) directly
+# Block internal root files BEFORE the "serve existing file" rule
+RewriteRule ^(router\.php|tailwind\.config\.js|package(-lock)?\.json|composer\.(json|lock)|\.env.*|\.git.*)$ - [F,L,NC]
+
+# Never execute PHP inside uploads/ (hardening: images only)
+RewriteRule ^uploads/.*\.(php|phtml|phar|cgi|pl)$ - [F,L,NC]
+
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Sitemap & robots handled by PHP (dynamic domain)
+RewriteRule ^sitemap\.xml$ sitemap.php [L]
+RewriteRule ^robots\.txt$ robots.php [L]
+RewriteRule ^manifest\.json$ index.php [L]
+
+# Admin panel
+RewriteRule ^admin/?$ admin/index.php [L,QSA]
+RewriteRule ^admin/(.+)$ admin/index.php?route=$1 [L,QSA]
+
+# REST API
+RewriteRule ^api/?$ api/index.php [L,QSA]
+RewriteRule ^api/(.+)$ api/index.php?route=$1 [L,QSA]
+
+# Core pages (SEO-friendly URLs)
+RewriteRule ^games/?$ games.php [L,QSA]
+RewriteRule ^games/([a-z0-9\-]+)/?$ game-details.php?slug=$1 [L,QSA]
+RewriteRule ^categories/?$ categories.php [L,QSA]
+RewriteRule ^category/([a-z0-9\-]+)/?$ categories.php?category=$1 [L,QSA]
+RewriteRule ^search/?$ search.php [L,QSA]
+RewriteRule ^blog/?$ blog.php [L,QSA]
+RewriteRule ^blog/([a-z0-9\-]+)/?$ blog.php?slug=$1 [L,QSA]
+RewriteRule ^login/?$ login.php [L,QSA]
+RewriteRule ^register/?$ register.php [L,QSA]
+RewriteRule ^logout$ logout.php [L]
+RewriteRule ^profile/?$ profile.php [L,QSA]
+RewriteRule ^contact/?$ contact.php [L,QSA]
+
+# Everything else -> front controller
+RewriteRule ^ index.php [L]
+
+# ---------------------------------- Security ------------------------
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+    Header set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+</IfModule>
+
+# Deny access to sensitive files
+<FilesMatch "\.(sql|log|ini|env|md|json|bak|sh)$">
+    Require all denied
+</FilesMatch>
+<FilesMatch "^\.ht">
+    Require all denied
+</FilesMatch>
+RedirectMatch 403 ^/config/.*$
+RedirectMatch 403 ^/includes/.*$
+RedirectMatch 403 ^/models/.*$
+RedirectMatch 403 ^/controllers/.*$
+RedirectMatch 403 ^/database/.*$
+RedirectMatch 403 ^/tools/.*$
+RedirectMatch 403 ^/storage/.*$
+
+# ---------------------------------- Caching -------------------------
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType image/jpeg "access plus 1 month"
+    ExpiresByType image/png  "access plus 1 month"
+    ExpiresByType image/webp "access plus 1 month"
+    ExpiresByType image/svg+xml "access plus 1 month"
+    ExpiresByType text/css   "access plus 1 week"
+    ExpiresByType application/javascript "access plus 1 week"
+    ExpiresByType font/woff2 "access plus 1 year"
+</IfModule>
+
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/css application/javascript application/json image/svg+xml
+</IfModule>
+
+# ---------------------------------- PHP settings --------------------
+<IfModule mod_php.c>
+    php_flag display_errors Off
+    php_value upload_max_filesize 8M
+    php_value post_max_size 12M
+    php_value max_execution_time 60
+</IfModule>
